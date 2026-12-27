@@ -1,0 +1,14 @@
+@{ ViewData["Title"] = "Entrar"; }
+<h1>Entre na sua conta</h1>
+<p>Acesse os aplicativos autorizados com uma identidade única.</p>
+<form method="post" action="/account/login">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+    <label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="username" maxlength="256" required />
+    <label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required />
+    <button type="submit">Entrar</button>
+</form>
+@if (ViewData["Google"] is true) {
+    <form method="post" action="/account/google">@Html.AntiForgeryToken()<input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" /><button class="secondary">Entrar com Google</button></form>
+}
+<div class="row"><a href="/account/recover">Esqueci a senha</a>@if (ViewData["Registration"] is true) { <a href="/account/register">Criar conta</a> }</div>

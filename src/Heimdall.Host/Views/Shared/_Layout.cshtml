@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Heimdall · @ViewData["Title"]</title>
+    <link rel="stylesheet" href="/css/iam.css" />
+</head>
+<body>
+    <header><a class="brand" href="/"><span class="shield" aria-hidden="true">H</span> Heimdall</a><span>Identidade &amp; acesso</span></header>
+    <main>
+        <section class="panel">
+            @if (ViewData["Error"] is string error) { <div class="error" role="alert">@error</div> }
+            @RenderBody()
+        </section>
+    </main>
+    <footer>Heimdall · Ambiente de homologação</footer>
+</body>
+</html>

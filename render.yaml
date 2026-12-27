@@ -1,0 +1,31 @@
+# Staging only: external Neon database; no paid resource definitions.
+services:
+  - type: web
+    name: heimdall-iam-staging
+    runtime: docker
+    plan: free
+    branch: feat/iam-oidc-render-staging
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health/ready
+    autoDeployTrigger: "off"
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Staging
+      - key: Iam__Issuer
+        sync: false
+      - key: AllowedHosts
+        sync: false
+      - key: ConnectionStrings__Iam
+        sync: false
+      - key: Iam__SigningPfx
+        sync: false
+      - key: Iam__EncryptionPfx
+        sync: false
+      - key: Iam__ProtectionPfx
+        sync: false
+      - key: Iam__CertificatePassword
+        sync: false
+      - key: Iam__TrustedNetworks__0
+        sync: false
+      - key: Iam__RegistrationEnabled
+        value: "false"

@@ -1,0 +1,7 @@
+@{ ViewData["Title"] = "Autenticação em duas etapas"; }
+<h1>Confirme sua identidade</h1><p>Insira um código do autenticador ou de recuperação.</p>
+<form method="post" action="/account/mfa">@Html.AntiForgeryToken()
+<input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]"/>
+<label for="code">Código</label><input id="code" name="code" required maxlength="32" autocomplete="one-time-code"/>
+<label class="inline"><input type="checkbox" name="recovery" value="true" /> Usar código de recuperação</label>
+<button>Verificar</button></form>

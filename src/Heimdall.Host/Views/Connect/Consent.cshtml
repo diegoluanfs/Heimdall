@@ -1,0 +1,11 @@
+@model string[]
+@{ ViewData["Title"] = "Permitir acesso"; }
+<h1>Permitir acesso?</h1><p>O aplicativo <strong>@ViewData["Client"]</strong> solicita as permissões abaixo.</p>
+<ul>@foreach (var scope in Model) { <li>@scope</li> }</ul>
+<form method="post" action="/connect/authorize">
+@Html.AntiForgeryToken()
+@foreach (var field in (KeyValuePair<string,string>[])ViewData["Fields"]!) {
+    <input type="hidden" name="@field.Key" value="@field.Value"/>
+}
+<div class="row"><button name="decision" value="allow">Permitir</button><button class="secondary" name="decision" value="deny">Negar</button></div>
+</form>

@@ -1,0 +1,4 @@
+@model string[]
+@{ ViewData["Title"] = "Códigos de recuperação"; }
+<h1>Guarde seus códigos</h1><p>São de uso único e não serão exibidos novamente. Guarde-os em um gerenciador seguro.</p>
+<ul>@foreach(var code in Model) { <li><code>@code</code></li> }</ul><a href="/account/login">Entrar novamente</a>

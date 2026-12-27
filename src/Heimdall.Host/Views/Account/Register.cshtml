@@ -1,0 +1,8 @@
+@{ ViewData["Title"] = "Cadastro"; }
+<h1>Crie sua conta</h1><p>Confirme seu e-mail para começar.</p>
+<form method="post" action="/account/register">
+@Html.AntiForgeryToken()
+<label for="email">E-mail</label><input id="email" name="email" type="email" required maxlength="256" autocomplete="email"/>
+<label for="password">Senha (12 caracteres ou mais)</label><input id="password" name="password" type="password" minlength="12" maxlength="256" required autocomplete="new-password"/>
+<button>Criar conta</button>
+</form><a href="/account/login">Voltar para entrar</a>

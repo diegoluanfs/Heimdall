@@ -1,0 +1,6 @@
+@{ ViewData["Title"] = "Verificação"; }
+<h1>Confirme seu e-mail</h1>
+<form method="post" action="/account/confirm">@Html.AntiForgeryToken()
+<input type="hidden" name="id" value="@ViewData["Id"]"/><input type="hidden" name="token" value="@ViewData["Token"]"/>
+<button>Confirmar endereço</button>
+</form>

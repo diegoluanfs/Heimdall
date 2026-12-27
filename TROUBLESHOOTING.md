@@ -60,9 +60,7 @@ Jwt__PublicKeyPem
 #### **Passo 2: Verificar formato**
 As chaves devem incluir:
 ```
------BEGIN PRIVATE KEY-----
-[conteúdo]
------END PRIVATE KEY-----
+<CHAVE_PRIVADA_REMOVIDA_USE_SECRET_STORE>
 ```
 
 E:

@@ -1,0 +1,9 @@
+# Operação e migração
+
+**Antes de qualquer ambiente real:** revogar chave e credenciais históricas; inventariar usuários/UUID, projetos e memberships; backup criptografado; ensaiar importação em banco sintético. Não copiar senhas desconhecidas nem mesclar por e-mail: vincular por autenticação comprovada. A versão de origem continua disponível em main e solução legada. O novo host usa banco dedicado, migração InicialIam e tabela __IamMigrations. Não execute contra dados reais sem aprovação.
+
+Neon Postgres: backup com pg_dump custom format via TLS VerifyFull e destino criptografado; teste pg_restore em banco isolado; registre RPO/RTO medidos, hashes e recuperação. Separe role owner/migrator e runtime: DML apenas nas tabelas necessárias, Audit somente INSERT/SELECT, sequences USAGE, sem schema CREATE/DROP. A proteção EF de auditoria não é suficiente contra SQL direto. Guarde cópias PFX e senhas separadas com acesso mínimo. Não guarde certificados no disco efêmero.
+
+Rotação: nova chave de assinatura e antiga em sobreposição, JWKS cache, manter chave antiga pelo período de validade, eliminar depois; encryption keys e Data Protection têm de ficar disponíveis até expiração de artefatos. A configuração atual aceita apenas um certificado por finalidade; rotação sem interrupção requer alteração de configuração e ensaio antes de produção. Em comprometimento, retire material, revogue grants, resete sessões, avalie impacto e force novo login. Não alegar continuidade se a chave foi comprometida.
+
+Pilot: ColorRush dev sintético, depois opt-in limitado; manter Firebase Auth em StackFactory/CozyPaws. Reconciliar UID e UUID explicitamente, sem acesso cruzado a bancos. Só após revisão, testes, restauração, pentest autorizado, monitoramento, migração idempotente e plano de produção, propor stable 1.0.0. Sem infraestrutura adequada, manter staging.
