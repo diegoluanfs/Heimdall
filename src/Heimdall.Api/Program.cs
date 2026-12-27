@@ -183,7 +183,7 @@ using (var scope = app.Services.CreateScope())
     var userRepo = scope.ServiceProvider.GetRequiredService<Heimdall.Domain.Interfaces.IUserRepository>();
 
     var adminEmail = builder.Configuration["Seed:AdminEmail"] ?? "admin@heimdall.com";
-    var adminPassword = builder.Configuration["Seed:AdminPassword"] ?? "Admin@123";
+    var adminPassword = builder.Configuration["Seed:AdminPassword"] ?? "";
 
     if (string.IsNullOrEmpty(adminPassword) || adminPassword == "Admin@123")
     {
@@ -193,7 +193,7 @@ using (var scope = app.Services.CreateScope())
     // Verificar se admin já existe
     var existingAdmin = await userRepo.GetByEmailAsync(adminEmail, CancellationToken.None);
 
-    if (existingAdmin is null)
+    if (existingAdmin is null && !string.IsNullOrEmpty(adminPassword) && adminPassword != "Admin@123")
     {
         // Criar usuário admin
         var adminUserId = await userService.CreateUserAsync(
