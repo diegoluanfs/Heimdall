@@ -1,0 +1,6 @@
+@{ ViewData["Title"] = "Nova senha"; }
+<h1>Defina uma nova senha</h1>
+<form method="post" action="/account/reset">@Html.AntiForgeryToken()
+<input type="hidden" name="id" value="@ViewData["Id"]"/><input type="hidden" name="token" value="@ViewData["Token"]"/>
+<label for="password">Nova senha (12 caracteres ou mais)</label><input id="password" name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"/>
+<button>Alterar senha</button></form>

@@ -1,9 +1,8 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Heimdall.Api/Heimdall.Api.csproj" />
-    <Project Path="src/Heimdall.Application/Heimdall.Application.csproj" />
-    <Project Path="src/Heimdall.Domain/Heimdall.Domain.csproj" />
-    <Project Path="src/Heimdall.Infrastructure/Heimdall.Infrastructure.csproj" />
-    <Project Path="src/Heimdall.Web/Heimdall.Web.csproj" />
+    <Project Path="src/Heimdall.Host/Heimdall.Host.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Heimdall.Tests/Heimdall.Tests.csproj" />
   </Folder>
 </Solution>

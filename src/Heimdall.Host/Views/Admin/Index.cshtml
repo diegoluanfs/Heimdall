@@ -1,0 +1,10 @@
+@using Heimdall.Host.Data
+@{ ViewData["Title"] = "Admin"; }
+<h1>Console administrativo</h1><p>Monitoramento da plataforma de identidade.</p>
+<div class="row"><div class="metric"><small>Usuários</small><strong>@ViewData["Users"]</strong></div><div class="metric"><small>Bloqueados</small><strong>@ViewData["Disabled"]</strong></div><div class="metric"><small>Clientes</small><strong>@ViewData["Clients"]</strong></div></div>
+<h2>Eventos recentes</h2>
+<table><thead><tr><th>Data UTC</th><th>Operação</th><th>Resultado</th></tr></thead><tbody>
+@foreach (var item in (AuditRecord[])ViewData["Audit"]!) { <tr><td>@item.Timestamp.ToString("yyyy-MM-dd HH:mm")</td><td>@item.Operation</td><td>@item.Outcome</td></tr> }
+</tbody></table>
+<h2>Consultas</h2><p><a href="/api/v1/admin/users">Usuários (JSON)</a> · <a href="/api/v1/admin/audit">Auditoria (JSON)</a></p>
+<a href="/account/security">Minha conta</a>

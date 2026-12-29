@@ -1,0 +1,8 @@
+@model string
+@{ ViewData["Title"] = "Configurar autenticador"; }
+<h1>Configure seu autenticador</h1><p>Adicione uma chave do tipo TOTP ao seu aplicativo autenticador. Não compartilhe esta chave.</p>
+<code>@Model</code>
+<form method="post" action="/account/enable-mfa">@Html.AntiForgeryToken()
+<label for="password">Senha</label><input id="password" name="password" type="password" maxlength="256" required="@(ViewData["StepUp"] is not true)" autocomplete="current-password"/>
+<label for="code">Código de verificação</label><input id="code" name="code" required maxlength="16" inputmode="numeric" autocomplete="one-time-code"/>
+<button>Ativar</button></form>

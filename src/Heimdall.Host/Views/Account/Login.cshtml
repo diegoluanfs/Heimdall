@@ -1,0 +1,19 @@
+@{ ViewData["Title"] = "Entrar"; var next = ViewData["ReturnUrl"] as string; }
+<h1>Bem-vindo de volta</h1>
+<p class="intro">Entre na sua conta Heimdall.</p>
+@if (ViewData["FirebaseGoogle"] is true) {
+    <partial name="_FirebaseGoogle" model="@("login")" />
+    <div class="form-separator"><span>ou use seu e-mail</span></div>
+} else if (ViewData["Google"] is true) {
+    <form method="post" action="/account/google">@Html.AntiForgeryToken()<input type="hidden" name="returnUrl" value="@next" /><button class="secondary provider" type="submit">Continuar com Google</button></form>
+    <div class="form-separator"><span>ou entre com e-mail</span></div>
+}
+<form method="post" action="/account/login" class="auth-form">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="returnUrl" value="@next" />
+    <label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="username" maxlength="256" required placeholder="seu@email.com" />
+    <div class="field-heading"><label for="password">Senha</label><a href="/account/recover">Esqueceu a senha?</a></div>
+    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required placeholder="Sua senha" />
+    <button type="submit" class="primary">Entrar <span aria-hidden="true">→</span></button>
+</form>
+<div class="auth-switch">Ainda não tem uma conta? <a href="@Url.Action("Register", "Account", new { returnUrl = next })">Criar conta</a></div>

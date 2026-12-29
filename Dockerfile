@@ -1,43 +1,15 @@
-# Build Stage
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
-WORKDIR /src
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
+WORKDIR /source
+COPY global.json ./
+COPY src/Heimdall.Host/Heimdall.Host.csproj src/Heimdall.Host/
+RUN dotnet restore src/Heimdall.Host/Heimdall.Host.csproj
+COPY src/Heimdall.Host/ src/Heimdall.Host/
+RUN dotnet publish src/Heimdall.Host/Heimdall.Host.csproj -c Release --no-restore -o /publish /p:UseAppHost=false
 
-# Copy project files for dependency resolution
-COPY ["src/Heimdall.Api/Heimdall.Api.csproj", "Heimdall.Api/"]
-COPY ["src/Heimdall.Application/Heimdall.Application.csproj", "Heimdall.Application/"]
-COPY ["src/Heimdall.Domain/Heimdall.Domain.csproj", "Heimdall.Domain/"]
-COPY ["src/Heimdall.Infrastructure/Heimdall.Infrastructure.csproj", "Heimdall.Infrastructure/"]
-
-# Restore dependencies
-RUN dotnet restore "Heimdall.Api/Heimdall.Api.csproj"
-
-# Copy all source code
-COPY src/ .
-
-# Build and publish
-WORKDIR "/src/Heimdall.Api"
-RUN dotnet publish "Heimdall.Api.csproj" -c Release -o /app/publish /p:UseAppHost=false
-
-# Runtime Stage
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 WORKDIR /app
-
-# Copy published files from build stage
-COPY --from=build /app/publish .
-
-# Create directory for SQLite database (if needed)
-RUN mkdir -p /app/data
-
-# Expose port
-EXPOSE 5000
-
-# Environment variables (defaults)
-ENV ASPNETCORE_URLS=http://+:5000
-ENV ASPNETCORE_ENVIRONMENT=Production
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
-  CMD curl -f http://localhost:5000/health || exit 1
-
-# Run the application
-ENTRYPOINT ["dotnet", "Heimdall.Api.dll"]
+COPY --from=build /publish/ ./
+ENV ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS=http://+:10000
+EXPOSE 10000
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Heimdall.Host.dll"]

@@ -1,0 +1,11 @@
+@inject Heimdall.Host.Security.FirebaseOptions Firebase
+@model string
+@{ var stepup = Model == "stepup"; var action = stepup ? "/account/firebase-stepup" : "/account/firebase-google"; }
+<form method="post" action="@action" class="firebase-google" data-api-key="@Firebase.ApiKey" data-project-id="@Firebase.ProjectId" data-app-id="@Firebase.AppId" data-auth-domain="@Firebase.AuthDomain">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+    <input type="hidden" name="idToken" value="" />
+    <button class="secondary provider" type="button">@(stepup ? "Confirmar identidade com Google" : "Continuar com Google")</button>
+    <p class="muted firebase-status" role="status" aria-live="polite"></p>
+</form>
+<script type="module" src="/js/firebase-google.js"></script>

@@ -1,0 +1,6 @@
+@model KeyValuePair<string,string>[]
+@{ ViewData["Title"] = "Encerrar sessão"; }
+<h1>Encerrar sessão SSO?</h1><p>Isso desconecta este navegador. Tokens já emitidos podem permanecer válidos até a expiração.</p>
+<form method="post" action="/connect/logout">@Html.AntiForgeryToken()
+@foreach(var field in Model) { <input type="hidden" name="@field.Key" value="@field.Value"/> }
+<button>Encerrar sessão</button></form><a href="/account/security">Cancelar</a>

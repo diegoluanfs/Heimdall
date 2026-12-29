@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: heimdall
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: heimdall
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - iam-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U heimdall -d heimdall"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  heimdall:
+    build: .
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: https://+:7443
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/local.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${LOCAL_CERT_PASSWORD:-}
+      Iam__Issuer: https://localhost:7443/
+      Iam__AllowDevelopmentKeys: "false"
+      Iam__RegistrationEnabled: "true"
+      Iam__SigningPfx: ${IAM_SIGNING_PFX:-}
+      Iam__EncryptionPfx: ${IAM_ENCRYPTION_PFX:-}
+      Iam__ProtectionPfx: ${IAM_PROTECTION_PFX:-}
+      Iam__CertificatePassword: ${IAM_CERT_PASSWORD:-}
+      ConnectionStrings__Iam: "Host=postgres;Database=heimdall;Username=heimdall;Password=${POSTGRES_PASSWORD};SSL Mode=Disable;Maximum Pool Size=20"
+      Email__DevelopmentPickup: "true"
+      Email__PickupDirectory: /tmp/heimdall-mail
+    ports:
+      - "127.0.0.1:7443:7443"
+    volumes:
+      - ./deploy/local.pfx:/certs/local.pfx:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  iam-db:
