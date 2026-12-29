@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-preview.3 — 2026-12-29
+- Firebase Authentication opcional e isolado: cadastro, confirmação, login, recuperação e Google pelo SDK Web.
+- Validação RS256, emissor/audiência, idade da autenticação e estado atual do usuário; vínculo por UID do projeto sem fusão de contas locais por e-mail.
+- MFA e operações sensíveis mantidos no Heimdall; nenhuma chave de serviço Firebase necessária e nenhuma migração de esquema.
+- Testes de validação criptográfica e REST com respostas simuladas; homologação real dos provedores permanece um gate.
+
 ## 1.1.0-preview.2 — 2026-12-29
 - Nova marca Heimdall, emblema próprio WebP, portal responsivo e cadastro visível com estado de disponibilidade.
 - Cadastro com nome, confirmação de senha e aceite do aviso de homologação, protegido por CSRF e unicidade de e-mail.

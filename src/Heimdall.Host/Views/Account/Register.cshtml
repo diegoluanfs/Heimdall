@@ -5,7 +5,10 @@
     <div class="notice" role="status"><strong>Cadastro em preparação</strong><p>O cadastro está temporariamente indisponível neste ambiente de homologação. A verificação de e-mail precisa ser ativada antes de receber novas contas.</p></div>
     <a class="button secondary" href="@Url.Action("Login", "Account", new { returnUrl = next })">Voltar para entrar</a>
 } else {
-    @if (ViewData["Google"] is true) {
+    @if (ViewData["FirebaseGoogle"] is true) {
+        <partial name="_FirebaseGoogle" model="@("login")" />
+        <div class="form-separator"><span>ou use seu e-mail</span></div>
+    } else if (ViewData["Google"] is true) {
         <form method="post" action="/account/google">@Html.AntiForgeryToken()<input type="hidden" name="returnUrl" value="@next"/><button type="submit" class="secondary provider">Continuar com Google</button></form>
         <div class="form-separator"><span>ou cadastre-se com e-mail</span></div>
     }

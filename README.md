@@ -1,6 +1,6 @@
 # Heimdall — IAM independente
 
-**Estado:** prévia de homologação 1.1.0-preview.1. Não substitui o Firebase dos jogos publicados, não é release estável e não está aprovado para produção.
+**Estado:** prévia de homologação 1.1.0-preview.3. Não substitui o Firebase dos jogos publicados, não é release estável e não está aprovado para produção.
 
 Heimdall concentra identidades, autenticação, SSO e autorização. LumisCore conserva perfis/jogos e Wallet mantém saldos/ledger. O novo host é um monólito ASP.NET Core 10 + Identity + OpenIddict + PostgreSQL. A implementação anterior continua versionada em `Heimdall.Legacy.slnx`, não incluída no container novo. Não há migração automática de usuários legados.
 
@@ -65,3 +65,7 @@ Documentos e scripts históricos fora de docs/iam descrevem o legado. Não use s
 
 ## Estado dos gates
 A CI usa um PostgreSQL descartável e executa a validação unitária, migração e smoke OIDC. O resultado deve ser conferido na execução específica; não pressupõe homologação real de Google/Firebase, Docker/Render, isolamento entre tenants, rotação ou recuperação. Nenhum serviço de produção é alterado pela CI.
+
+### Cadastro federado com Firebase
+
+Consulte [a configuração e os limites de segurança do Firebase](docs/iam/FIREBASE.md). O Heimdall permanece o emissor OIDC e o proprietário dos identificadores globais do ecossistema.

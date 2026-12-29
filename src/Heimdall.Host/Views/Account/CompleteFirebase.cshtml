@@ -1,0 +1,12 @@
+@{ ViewData["Title"] = "Concluir cadastro"; }
+<h1>Finalize sua conta</h1>
+<p class="intro">Sua identidade foi confirmada. Crie o seu identificador global Heimdall.</p>
+<form method="post" action="/account/complete-firebase" class="auth-form">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+    <label for="email">E-mail verificado</label><input id="email" type="email" value="@ViewData["Email"]" readonly/>
+    <label for="name">Nome</label><input id="name" name="name" value="@ViewData["Name"]" required minlength="2" maxlength="100" autocomplete="name"/>
+    <label class="inline accept"><input type="checkbox" name="acceptNotice" required value="true"/><span>Li e aceito as <a href="/account/notice" target="_blank" rel="noopener noreferrer">condições de homologação</a>.</span></label>
+    <button type="submit" class="primary">Concluir cadastro <span aria-hidden="true">→</span></button>
+</form>
+<a href="/account/login">Cancelar</a>

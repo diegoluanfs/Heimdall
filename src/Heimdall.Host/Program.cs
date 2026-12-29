@@ -18,6 +18,9 @@ var connection = cfg.GetConnectionString("Iam") ?? "";
 var development = builder.Environment.IsDevelopment();
 var issuer = settings.Validate(development, connection);
 builder.Services.AddSingleton(settings);
+var firebase = cfg.GetSection("Firebase").Get<FirebaseOptions>() ?? new();
+firebase.Validate();
+builder.Services.AddSingleton(firebase);
 builder.Services.AddDbContext<IamDb>(o =>
 {
     o.UseNpgsql(connection, n => n.MigrationsHistoryTable("__IamMigrations"));
@@ -65,7 +68,7 @@ builder.Services.Configure<SecurityStampValidatorOptions>(o =>
         return Task.CompletedTask;
     };
 });
-if (!string.IsNullOrWhiteSpace(cfg["Google:ClientId"]) && !string.IsNullOrWhiteSpace(cfg["Google:ClientSecret"]))
+if (!firebase.Enabled && !string.IsNullOrWhiteSpace(cfg["Google:ClientId"]) && !string.IsNullOrWhiteSpace(cfg["Google:ClientSecret"]))
     builder.Services.AddAuthentication().AddGoogle(o =>
     {
         o.ClientId = cfg["Google:ClientId"]!;
@@ -76,6 +79,16 @@ if (!string.IsNullOrWhiteSpace(cfg["Google:ClientId"]) && !string.IsNullOrWhiteS
         o.ClaimActions.MapJsonKey("heimdall.google_verified_email", "verified_email");
         o.ClaimActions.MapJsonKey("heimdall.google_hosted_domain", "hd");
     });
+builder.Services.AddAuthentication().AddCookie(FirebaseOptions.StepUpScheme, o =>
+{
+    o.Cookie.Name = "__Host-heimdall-firebase-stepup";
+    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Strict;
+    o.Cookie.Path = "/";
+    o.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+    o.SlidingExpiration = false;
+});
 var protector = builder.Services.AddDataProtection().SetApplicationName("Heimdall.Iam").PersistKeysToDbContext<IamDb>();
 var useDevKeys = development && settings.AllowDevelopmentKeys;
 if (!useDevKeys)
@@ -149,6 +162,11 @@ builder.Services.AddAntiforgery(o =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<EmailSender>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<FirebaseClient>();
+builder.Services.AddHttpClient("firebase", c => { c.Timeout = TimeSpan.FromSeconds(15); c.MaxResponseContentBufferSize = 256 * 1024; })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+    .RemoveAllLoggers();
 builder.Services.AddHttpClient("transactional-email", c => c.Timeout = TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddRateLimiter(o =>
@@ -184,7 +202,11 @@ app.Use(async (c, next) =>
     c.Response.Headers["X-Frame-Options"] = "DENY";
     c.Response.Headers["Referrer-Policy"] = "no-referrer";
     c.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-    c.Response.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+    var csp = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+    // Only account pages with the Firebase Google SDK can load its pinned public modules and auth iframe.
+    if (firebase.Enabled && firebase.GoogleEnabled && (c.Request.Path == "/account/login" || c.Request.Path == "/account/register" || c.Request.Path == "/account/security"))
+        csp += $"; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://{firebase.AuthDomain}; frame-src https://{firebase.AuthDomain} https://accounts.google.com";
+    c.Response.Headers["Content-Security-Policy"] = csp;
     if (!c.Request.Path.StartsWithSegments("/css"))
         c.Response.Headers.CacheControl = "no-store";
     // Render health probes are HTTP. Never accept credentials over untrusted HTTP.

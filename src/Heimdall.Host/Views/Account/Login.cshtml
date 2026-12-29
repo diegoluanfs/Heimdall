@@ -1,7 +1,10 @@
 @{ ViewData["Title"] = "Entrar"; var next = ViewData["ReturnUrl"] as string; }
 <h1>Bem-vindo de volta</h1>
 <p class="intro">Entre na sua conta Heimdall.</p>
-@if (ViewData["Google"] is true) {
+@if (ViewData["FirebaseGoogle"] is true) {
+    <partial name="_FirebaseGoogle" model="@("login")" />
+    <div class="form-separator"><span>ou use seu e-mail</span></div>
+} else if (ViewData["Google"] is true) {
     <form method="post" action="/account/google">@Html.AntiForgeryToken()<input type="hidden" name="returnUrl" value="@next" /><button class="secondary provider" type="submit">Continuar com Google</button></form>
     <div class="form-separator"><span>ou entre com e-mail</span></div>
 }

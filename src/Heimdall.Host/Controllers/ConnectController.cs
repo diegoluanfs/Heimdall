@@ -68,6 +68,14 @@ public sealed class ConnectController(
         await antiforgery.ValidateRequestAsync(HttpContext);
         if (Request.Form["decision"] != "allow") return Error(Errors.AccessDenied, "Consent declined.");
         var principal = await UserPrincipalAsync(user!, request.GetScopes(), ct);
+        // Bind the federated grant to the browser sign-in time instead of extending it on every consent.
+        if ((await users.GetLoginsAsync(user!)).Any(x => x.LoginProvider.StartsWith(FirebaseOptions.LinkPrefix, StringComparison.Ordinal)))
+        {
+            var issued = cookie.Properties?.IssuedUtc;
+            if (issued is null || DateTimeOffset.UtcNow - issued.Value >= TimeSpan.FromHours(FirebaseOptions.AbsoluteSessionHours))
+                return Error(Errors.LoginRequired, "Federated session expired.");
+            principal.SetClaim(SessionStart, issued.Value.ToUnixTimeSeconds().ToString());
+        }
         // Separate authorization per interactive grant gives each refresh family a revocation boundary.
         var authorization = await authorizations.CreateAsync(principal,
             user!.Id.ToString(), (await applications.GetIdAsync(app, ct))!,
@@ -104,6 +112,9 @@ public sealed class ConnectController(
             !long.TryParse(original.GetClaim(SessionStart), out var start) ||
             DateTimeOffset.UtcNow.ToUnixTimeSeconds() - start > TimeSpan.FromDays(settings.AbsoluteSessionDays).TotalSeconds)
             return Error(Errors.InvalidGrant, "Session invalid or expired.");
+        if ((await users.GetLoginsAsync(user!)).Any(x => x.LoginProvider.StartsWith(FirebaseOptions.LinkPrefix, StringComparison.Ordinal)) &&
+            DateTimeOffset.UtcNow.ToUnixTimeSeconds() - start > TimeSpan.FromHours(FirebaseOptions.AbsoluteSessionHours).TotalSeconds)
+            return Error(Errors.InvalidGrant, "Firebase federated session requires reauthentication.");
         var approved = request.IsRefreshTokenGrantType() && request.Scope is not null ? request.GetScopes() : original.GetScopes();
         var principalNew = await UserPrincipalAsync(user!, approved, ct);
         principalNew.SetClaim(SessionStart, start.ToString());
@@ -129,6 +140,8 @@ public sealed class ConnectController(
     [HttpPost("~/connect/logout"), ValidateAntiForgeryToken]
     public async Task<IActionResult> LogoutPost()
     {
+        await HttpContext.SignOutAsync(FirebaseOptions.StepUpScheme);
+        Response.Cookies.Delete("__Host-heimdall-firebase-enroll", new CookieOptions { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
         await signIn.SignOutAsync();
         return SignOut(new AuthenticationProperties { RedirectUri = "/" }, Scheme);
     }

@@ -1,26 +1,32 @@
-@{ ViewData["Title"] = "Segurança"; }
+@{ ViewData["Title"] = "Segurança"; var federated = ViewData["Federated"] is true; var canChange = federated || ViewData["HasPassword"] is true; var needPassword = !federated || ViewData["StepUp"] is not true; }
 <h1>Minha conta</h1><p>@ViewData["Name"] · @ViewData["Email"]</p>
-@if (ViewData["HasPassword"] is not true) {
+@if (federated) {
+    <div class="notice"><strong>Autenticação Firebase</strong><p>A senha pertence ao Firebase. Confirme sua senha de acesso, ou confirme sua identidade com Google para liberar operações sensíveis por cinco minutos.</p></div>
+    @if (ViewData["StepUp"] is true) { <p role="status">Identidade confirmada. Você pode deixar a senha em branco temporariamente.</p> }
+    @if (ViewData["FirebaseGoogle"] is true) { <partial name="_FirebaseGoogle" model="@("stepup")" /> }
+    <a href="/account/recover">Recuperar senha pelo Firebase</a>
+}
+@if (!canChange) {
     <div class="notice"><strong>Conta Google</strong><p>Defina uma senha pelo e-mail de recuperação para habilitar as alterações de segurança, como MFA e revogação de sessões.</p></div>
     <a class="button secondary" href="/account/recover">Definir senha por e-mail</a>
 } else {
 <h2>Perfil</h2><form method="post" action="/account/profile">@Html.AntiForgeryToken()
 <label for="name">Nome</label><input id="name" name="name" value="@ViewData["Name"]" required minlength="2" maxlength="100" autocomplete="name"/>
-<label for="profilePassword">Confirme sua senha</label><input id="profilePassword" name="password" required type="password" maxlength="256" autocomplete="current-password"/>
+<label for="profilePassword">Confirme sua senha</label><input id="profilePassword" name="password" required="@needPassword" type="password" maxlength="256" autocomplete="current-password"/>
 <button>Salvar perfil</button></form>
 }
 
 @if (ViewData["Mfa"] is true) { <p>Autenticação em duas etapas habilitada.</p> }
-else if (ViewData["HasPassword"] is true) {
+else if (canChange) {
 <h2>Autenticador TOTP</h2><p>Proteja a conta com um segundo fator.</p>
 <form method="post" action="/account/setup-mfa">@Html.AntiForgeryToken()
-<label for="mfaPassword">Confirme sua senha</label><input id="mfaPassword" name="password" type="password" required maxlength="256" autocomplete="current-password"/>
+<label for="mfaPassword">Confirme sua senha</label><input id="mfaPassword" name="password" type="password" required="@needPassword" maxlength="256" autocomplete="current-password"/>
 <button>Configurar autenticador</button></form>
 }
 @if (ViewData["Admin"] is true && ViewData["Mfa"] is true) { <a class="button" href="/admin">Console administrativo</a> }
-@if (ViewData["Google"] is true && ViewData["Admin"] is not true && ViewData["HasPassword"] is true) {
+@if (ViewData["Google"] is true && ViewData["Admin"] is not true && canChange) {
 <h2>Google</h2><form method="post" action="/account/link-google">@Html.AntiForgeryToken()
-<label for="googlePassword">Confirme sua senha</label><input id="googlePassword" name="password" required type="password" maxlength="256" autocomplete="current-password"/>
+<label for="googlePassword">Confirme sua senha</label><input id="googlePassword" name="password" required="@needPassword" type="password" maxlength="256" autocomplete="current-password"/>
 <button class="secondary">Vincular Google</button></form>
 }
 <hr/><h2>Sessões autorizadas</h2>
@@ -28,24 +34,24 @@ else if (ViewData["HasPassword"] is true) {
 @if (sessions.Count == 0) { <p>Nenhum aplicativo com autorização ativa.</p> }
 @foreach(var session in sessions) {
     <p><strong>@session.Application</strong> · @session.Created?.ToString("yyyy-MM-dd HH:mm") UTC</p>
-    @if (ViewData["HasPassword"] is true) {
+    @if (canChange) {
     <form method="post" action="/account/revoke-session">@Html.AntiForgeryToken()
         <input type="hidden" name="id" value="@session.Id"/>
-        <label>Confirme a senha<input name="password" type="password" required maxlength="256" autocomplete="current-password"/></label>
+        <label>Confirme a senha<input name="password" type="password" required="@needPassword" maxlength="256" autocomplete="current-password"/></label>
         <button class="secondary">Revogar esta sessão</button>
     </form>
     }
 }
 
-@if (ViewData["HasPassword"] is true) {
+@if (canChange) {
 <form method="post" action="/account/revoke-all">@Html.AntiForgeryToken()
-<label for="revokePassword">Confirme sua senha para revogar todos os acessos</label><input id="revokePassword" name="password" required type="password" maxlength="256" autocomplete="current-password"/>
+<label for="revokePassword">Confirme sua senha para revogar todos os acessos</label><input id="revokePassword" name="password" required="@needPassword" type="password" maxlength="256" autocomplete="current-password"/>
 <button class="secondary">Revogar todas as sessões</button></form>
 }
-@if (ViewData["HasPassword"] is true && ViewData["Admin"] is not true) {
+@if (canChange && ViewData["Admin"] is not true) {
 <hr/><h2>Privacidade</h2><p>Solicite a revisão administrativa para excluir seus dados deste ambiente de homologação.</p>
 <form method="post" action="/account/privacy-request">@Html.AntiForgeryToken()
-<label for="privacyPassword">Confirme sua senha</label><input id="privacyPassword" name="password" type="password" required maxlength="256" autocomplete="current-password"/>
+<label for="privacyPassword">Confirme sua senha</label><input id="privacyPassword" name="password" type="password" required="@needPassword" maxlength="256" autocomplete="current-password"/>
 <button class="secondary">Solicitar exclusão da conta</button></form>
 }
 <form method="post" action="/account/logout">@Html.AntiForgeryToken()<button class="secondary">Sair deste navegador</button></form>
