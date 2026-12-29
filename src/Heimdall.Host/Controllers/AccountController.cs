@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
 
 namespace Heimdall.Host.Controllers;
@@ -17,12 +18,28 @@ namespace Heimdall.Host.Controllers;
 public sealed class AccountController(
     UserManager<IamUser> users, SignInManager<IamUser> signIn,
     IamSettings settings, EmailSender emailSender, AuditService audit,
-    IOpenIddictAuthorizationManager authorizations, IOpenIddictApplicationManager applications, IConfiguration config) : Controller
+    IOpenIddictAuthorizationManager authorizations, IOpenIddictApplicationManager applications, IConfiguration config, IamDb db) : Controller
 {
     public sealed record Credentials(
         [Required, EmailAddress, StringLength(256)] string Email,
         [Required, StringLength(256, MinimumLength = 1)] string Password,
         [StringLength(8192)] string? ReturnUrl);
+    public sealed record RegistrationForm(
+        [Required, StringLength(100, MinimumLength = 2)] string Name,
+        [Required, EmailAddress, StringLength(256)] string Email,
+        [Required, StringLength(256, MinimumLength = 12)] string Password,
+        [Required, StringLength(256)] string ConfirmPassword,
+        bool AcceptNotice, [StringLength(8192)] string? ReturnUrl);
+    private bool RegistrationOpen => settings.RegistrationEnabled && emailSender.Available;
+    private void RegistrationView(string? returnUrl)
+    {
+        ViewData["ReturnUrl"] = Next(returnUrl);
+        ViewData["RegistrationOpen"] = RegistrationOpen;
+        ViewData["Google"] = GoogleEnabled && RegistrationOpen;
+    }
+    private async Task<bool> SaveRegistrationClaims(IamUser user, string name) =>
+        (await users.AddClaimsAsync(user, [new Claim(RegistrationPolicy.DisplayName, name.Trim()),
+            new Claim(RegistrationPolicy.Notice, RegistrationPolicy.NoticeVersion)])).Succeeded;
     private string Next(string? value) => Url.IsLocalUrl(value) ? value! : "/account/security";
     private string Link(string endpoint, string userId, string token) => QueryHelpers.AddQueryString(
         new Uri(new Uri(settings.Issuer), endpoint).AbsoluteUri,
@@ -35,7 +52,6 @@ public sealed class AccountController(
     public IActionResult Login(string? returnUrl)
     {
         ViewData["ReturnUrl"] = Next(returnUrl);
-        ViewData["Registration"] = settings.RegistrationEnabled;
         ViewData["Google"] = GoogleEnabled;
         return View();
     }
@@ -44,7 +60,6 @@ public sealed class AccountController(
     public async Task<IActionResult> Login(Credentials model, CancellationToken ct)
     {
         ViewData["ReturnUrl"] = Next(model.ReturnUrl);
-        ViewData["Registration"] = settings.RegistrationEnabled;
         ViewData["Google"] = GoogleEnabled;
         if (ModelState.IsValid)
         {
@@ -67,33 +82,53 @@ public sealed class AccountController(
     }
 
     [HttpGet("register")]
-    public IActionResult Register() => settings.RegistrationEnabled ? View() : NotFound();
+    public IActionResult Register(string? returnUrl)
+    {
+        RegistrationView(returnUrl);
+        return View();
+    }
+
+    [HttpGet("notice")]
+    public IActionResult Notice() => View();
 
     [HttpPost("register"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(Credentials model, CancellationToken ct)
+    public async Task<IActionResult> Register(RegistrationForm model, CancellationToken ct)
     {
-        if (!settings.RegistrationEnabled || !emailSender.Available) return NotFound();
-        if (!ModelState.IsValid || model.Password.Length < 12)
+        RegistrationView(model.ReturnUrl);
+        if (!RegistrationOpen) { Response.StatusCode = 503; return View(); }
+        if (!ModelState.IsValid || !RegistrationPolicy.ValidName(model.Name) || !string.Equals(model.Password, model.ConfirmPassword, StringComparison.Ordinal) || model.Password.Distinct().Count() < 4 || !model.AcceptNotice)
         {
-            ViewData["Error"] = "Informe um e-mail válido e uma senha com pelo menos 12 caracteres.";
+            ViewData["Error"] = "Informe nome e e-mail válidos, duas senhas iguais com pelo menos 12 caracteres e quatro caracteres diferentes e aceite o aviso de homologação.";
             return View();
         }
         var user = new IamUser { Id = Guid.NewGuid(), UserName = model.Email.Trim(), Email = model.Email.Trim(), LockoutEnabled = true };
+        bool created = false;
         try
         {
-            var result = await users.CreateAsync(user, model.Password);
-            if (result.Succeeded)
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            // The unique normalized email constraint also protects against concurrent registrations.
+            if ((await users.CreateAsync(user, model.Password)).Succeeded && await SaveRegistrationClaims(user, model.Name))
+            {
+                await tx.CommitAsync(ct);
+                created = true;
+            }
+        }
+        catch (DbUpdateException) { }
+        if (created)
+        {
+            try
             {
                 await emailSender.SendAsync(user.Email!, "Confirme sua conta Heimdall",
                     Link("account/confirm", user.Id.ToString(), await users.GenerateEmailConfirmationTokenAsync(user)), ct);
                 await audit.WriteAsync("registration", user.Id.ToString(), "success", ct);
             }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                db.ChangeTracker.Clear();
+                await audit.WriteAsync("registration.delivery", "account", "failed", ct);
+            }
         }
-        catch (Exception) when (!ct.IsCancellationRequested)
-        {
-            await audit.WriteAsync("registration.delivery", "account", "failed", ct);
-        }
-        return Message("Se o endereço estiver disponível, enviaremos um link de verificação. Confira também o spam.");
+        return Message("Se o endereço estiver disponível, enviaremos um link de verificação. Confira também o spam. Se necessário, solicite o reenvio na recuperação de acesso.");
     }
 
     [HttpGet("confirm")]
@@ -121,12 +156,18 @@ public sealed class AccountController(
     }
 
     [HttpGet("recover")]
-    public IActionResult Recover() => View();
+    public IActionResult Recover()
+    {
+        ViewData["EmailAvailable"] = emailSender.Available;
+        return View();
+    }
 
     [HttpPost("recover"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Recover([EmailAddress, StringLength(256)] string email, bool resend, CancellationToken ct)
     {
-        if (ModelState.IsValid && emailSender.Available)
+        ViewData["EmailAvailable"] = emailSender.Available;
+        if (!emailSender.Available) { Response.StatusCode = 503; return View(); }
+        if (ModelState.IsValid)
         {
             var user = await users.FindByEmailAsync(email);
             if (user is not null && !user.Disabled)
@@ -213,6 +254,8 @@ public sealed class AccountController(
         ViewData["Admin"] = User.IsInRole("SecurityAdmin");
         ViewData["Google"] = GoogleEnabled;
         ViewData["Email"] = user.Email;
+        ViewData["Name"] = (await users.GetClaimsAsync(user)).FirstOrDefault(x => x.Type == RegistrationPolicy.DisplayName)?.Value;
+        ViewData["HasPassword"] = await users.HasPasswordAsync(user);
         var sessions = new List<SessionView>();
         await foreach (var grant in authorizations.FindBySubjectAsync(user.Id.ToString(), ct))
         {
@@ -226,6 +269,30 @@ public sealed class AccountController(
         }
         ViewData["Sessions"] = sessions;
         return View();
+    }
+
+    [Authorize, HttpPost("profile"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Profile(string name, string password, CancellationToken ct)
+    {
+        var user = await users.GetUserAsync(User);
+        if (user is null || !RegistrationPolicy.ValidName(name) || !await Reauthenticate(user, password)) return Forbid();
+        var current = (await users.GetClaimsAsync(user)).FirstOrDefault(x => x.Type == RegistrationPolicy.DisplayName);
+        var claim = new Claim(RegistrationPolicy.DisplayName, name.Trim());
+        var result = current is null ? await users.AddClaimAsync(user, claim) : await users.ReplaceClaimAsync(user, current, claim);
+        if (!result.Succeeded) return Conflict();
+        await audit.WriteAsync("profile.updated", user.Id.ToString(), "success", ct);
+        return RedirectToAction(nameof(Security));
+    }
+
+    [Authorize, HttpPost("privacy-request"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> PrivacyRequest(string password, CancellationToken ct)
+    {
+        var user = await users.GetUserAsync(User);
+        if (user is null || !await Reauthenticate(user, password) || await users.IsInRoleAsync(user, "SecurityAdmin")) return Forbid();
+        var id = user.Id.ToString();
+        if (!await db.Audit.AnyAsync(x => x.Operation == "privacy.deletion_requested" && x.Resource == id, ct))
+            await audit.WriteAsync("privacy.deletion_requested", id, "pending", ct);
+        return Message("Sua solicitação de exclusão dos dados de homologação foi registrada para análise administrativa. A conta permanece ativa até o atendimento.");
     }
 
     [Authorize, HttpPost("setup-mfa"), ValidateAntiForgeryToken]
@@ -311,11 +378,20 @@ public sealed class AccountController(
         var info = await signIn.GetExternalLoginInfoAsync();
         if (info is null || info.LoginProvider != "Google") return Message("Federação indisponível.");
         var existing = await users.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
-        // Only pre-linked accounts are accepted. Never auto-link by email nor create on an unverified assertion.
-        if (existing is null || existing.Disabled || await users.IsInRoleAsync(existing, "SecurityAdmin"))
+        if (existing is null)
+        {
+            if (!RegistrationOpen || !RegistrationPolicy.VerifiedGoogleEmail(info.Principal, out var email) ||
+                await users.FindByEmailAsync(email) is not null)
+            {
+                await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+                return Message("Não foi possível iniciar o cadastro. Se você já possui uma conta Heimdall, entre e vincule o Google pela área de segurança.");
+            }
+            return RedirectToAction(nameof(CompleteGoogle), new { returnUrl = Next(returnUrl) });
+        }
+        if (existing.Disabled || await users.IsInRoleAsync(existing, "SecurityAdmin"))
         {
             await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
-            return Message("Vincule o Google a uma conta Heimdall verificada usando a área Segurança.");
+            return Message("Não foi possível entrar com Google.");
         }
         var result = await signIn.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, false, false);
         if (result.RequiresTwoFactor) return RedirectToAction(nameof(Mfa), new { returnUrl = Next(returnUrl) });
@@ -325,6 +401,63 @@ public sealed class AccountController(
             return LocalRedirect(Next(returnUrl));
         }
         return Message("Não foi possível entrar com Google.");
+    }
+
+    [HttpGet("complete-google")]
+    public async Task<IActionResult> CompleteGoogle(string? returnUrl)
+    {
+        var info = await signIn.GetExternalLoginInfoAsync();
+        if (!RegistrationOpen || info?.LoginProvider != "Google" || !RegistrationPolicy.VerifiedGoogleEmail(info.Principal, out var email))
+            return RedirectToAction(nameof(Login));
+        ViewData["Email"] = email;
+        ViewData["Name"] = info.Principal.FindFirstValue(ClaimTypes.Name);
+        ViewData["ReturnUrl"] = Next(returnUrl);
+        return View();
+    }
+
+    [HttpPost("complete-google"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> CompleteGoogle(string name, bool acceptNotice, string? returnUrl, CancellationToken ct)
+    {
+        var info = await signIn.GetExternalLoginInfoAsync();
+        if (!RegistrationOpen || info?.LoginProvider != "Google" || !RegistrationPolicy.VerifiedGoogleEmail(info.Principal, out var email))
+            return RedirectToAction(nameof(Login));
+        if (!acceptNotice || !RegistrationPolicy.ValidName(name))
+        {
+            ViewData["Error"] = "Informe seu nome e aceite o aviso de homologação.";
+            ViewData["Email"] = email; ViewData["Name"] = name; ViewData["ReturnUrl"] = Next(returnUrl);
+            return View();
+        }
+        // Do not merge or attach an external identity by matching emails, even when verified.
+        if (await users.FindByEmailAsync(email) is not null || await users.FindByLoginAsync(info.LoginProvider, info.ProviderKey) is not null)
+        {
+            await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+            return Message("Não foi possível criar a conta. Entre na sua conta existente e vincule o Google na área de segurança.");
+        }
+        var user = new IamUser { Id = Guid.NewGuid(), UserName = email, Email = email, LockoutEnabled = true,
+            EmailConfirmed = RegistrationPolicy.GoogleAuthoritative(info.Principal, email) };
+        bool created = false;
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            if ((await users.CreateAsync(user)).Succeeded && (await users.AddLoginAsync(user, info)).Succeeded &&
+                await SaveRegistrationClaims(user, name))
+            {
+                await tx.CommitAsync(ct);
+                created = true;
+            }
+        }
+        catch (DbUpdateException) { }
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        if (!created) return Message("Não foi possível criar a conta. Tente entrar ou recupere o acesso.");
+        await audit.WriteAsync("google.registration", user.Id.ToString(), "success", ct);
+        if (!user.EmailConfirmed)
+        {
+            try { await emailSender.SendAsync(email, "Confirme sua conta Heimdall", Link("account/confirm", user.Id.ToString(), await users.GenerateEmailConfirmationTokenAsync(user)), ct); }
+            catch (Exception) when (!ct.IsCancellationRequested) { await audit.WriteAsync("registration.delivery", "account", "failed", ct); }
+            return Message("Confirme seu endereço pelo e-mail enviado e volte a entrar com Google.");
+        }
+        await signIn.SignInAsync(user, false, "Google");
+        return LocalRedirect(Next(returnUrl));
     }
 
     [Authorize, HttpPost("link-google"), ValidateAntiForgeryToken]
@@ -344,7 +477,7 @@ public sealed class AccountController(
         var user = await users.GetUserAsync(User);
         if (user is null || user.Disabled || await users.IsInRoleAsync(user, "SecurityAdmin")) return Forbid();
         var info = await signIn.GetExternalLoginInfoAsync(user.Id.ToString());
-        if (info is null || info.LoginProvider != "Google") return Message("Vinculação não concluída.");
+        if (info is null || info.LoginProvider != "Google" || !RegistrationPolicy.VerifiedGoogleEmail(info.Principal, out _)) return Message("Vinculação não concluída.");
         var result = await users.AddLoginAsync(user, info);
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
         if (result.Succeeded) await audit.WriteAsync("google.linked", user.Id.ToString(), "success", ct);

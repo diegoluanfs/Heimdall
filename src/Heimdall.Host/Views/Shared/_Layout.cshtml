@@ -3,17 +3,29 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#080d19" />
     <title>Heimdall · @ViewData["Title"]</title>
+    <link rel="icon" type="image/webp" href="/brand/heimdall.webp" />
     <link rel="stylesheet" href="/css/iam.css" />
 </head>
 <body>
-    <header><a class="brand" href="/"><span class="shield" aria-hidden="true">H</span> Heimdall</a><span>Identidade &amp; acesso</span></header>
-    <main>
-        <section class="panel">
+    <header class="site-header">
+        <a class="brand" href="/" aria-label="Heimdall, início"><img src="/brand/heimdall.webp" width="44" height="44" alt="" /><span>HEIMDALL<span class="brand-sub">IDENTITY &amp; ACCESS</span></span></a>
+        <span class="environment"><span class="status-dot" aria-hidden="true"></span> Homologação</span>
+    </header>
+    @{ var auth = ViewContext.RouteData.Values["controller"]?.ToString() == "Account" && ViewContext.RouteData.Values["action"]?.ToString() != "Security"; }
+    <main class="@(auth ? "auth-main" : "console-main")">
+        @if (auth) {
+            <aside class="brand-stage" aria-label="Heimdall, identidade centralizada">
+                <div class="emblem-halo"><img src="/brand/heimdall.webp" width="280" height="280" alt="Emblema do guardião Heimdall" /></div>
+                <div class="brand-stage-copy"><h2>Uma identidade.<br />Todos os seus aplicativos.</h2><p>Acesse serviços autorizados com a sua conta Heimdall.</p></div>
+            </aside>
+        }
+        <section class="panel @(auth ? "auth-panel" : "console-panel")">
             @if (ViewData["Error"] is string error) { <div class="error" role="alert">@error</div> }
             @RenderBody()
         </section>
     </main>
-    <footer>Heimdall · Ambiente de homologação</footer>
+    <footer><span>© @DateTime.UtcNow.Year Heimdall</span><a href="/account/notice">Privacidade e condições de homologação</a></footer>
 </body>
 </html>

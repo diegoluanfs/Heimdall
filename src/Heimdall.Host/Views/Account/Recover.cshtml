@@ -1,6 +1,12 @@
 @{ ViewData["Title"] = "Recuperação"; }
-<h1>Recupere o acesso</h1><p>Informe seu e-mail para receber as instruções.</p>
-<form method="post" action="/account/recover">@Html.AntiForgeryToken()
-<label for="email">E-mail</label><input id="email" name="email" type="email" required maxlength="256" autocomplete="email"/>
-<label class="inline"><input type="checkbox" name="resend" value="true" /> Reenviar verificação de e-mail</label>
-<button>Enviar instruções</button></form><a href="/account/login">Voltar</a>
+<h1>Recupere o acesso</h1>
+@if (ViewData["EmailAvailable"] is not true) {
+    <div class="notice" role="status"><strong>Recuperação em preparação</strong><p>O serviço de envio de e-mails ainda não está ativo neste ambiente.</p></div>
+} else {
+    <p>Informe seu e-mail para receber as instruções para configurar ou recuperar sua senha.</p>
+    <form method="post" action="/account/recover">@Html.AntiForgeryToken()
+    <label for="email">E-mail</label><input id="email" name="email" type="email" required maxlength="256" autocomplete="email"/>
+    <label class="inline"><input type="checkbox" name="resend" value="true" /> Reenviar verificação de e-mail</label>
+    <button>Enviar instruções</button></form>
+}
+<a href="/account/login">Voltar para entrar</a>

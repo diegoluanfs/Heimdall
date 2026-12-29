@@ -1,0 +1,12 @@
+@{ ViewData["Title"] = "Concluir cadastro Google"; }
+<h1>Confirme seu cadastro</h1>
+<p class="intro">Seu e-mail foi verificado pelo Google. Confirme os dados para criar sua conta Heimdall.</p>
+<form method="post" action="/account/complete-google" class="auth-form">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+    <label for="email">E-mail Google</label><input id="email" type="email" value="@ViewData["Email"]" readonly/>
+    <label for="name">Nome</label><input id="name" name="name" value="@ViewData["Name"]" required minlength="2" maxlength="100" autocomplete="name"/>
+    <label class="inline accept"><input type="checkbox" name="acceptNotice" required value="true"/><span>Li e aceito as <a href="/account/notice" target="_blank" rel="noopener noreferrer">condições de homologação</a>.</span></label>
+    <button type="submit" class="primary">Criar minha conta <span aria-hidden="true">→</span></button>
+</form>
+<a href="/account/login">Cancelar</a>

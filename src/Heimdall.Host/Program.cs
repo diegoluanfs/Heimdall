@@ -71,6 +71,10 @@ if (!string.IsNullOrWhiteSpace(cfg["Google:ClientId"]) && !string.IsNullOrWhiteS
         o.ClientId = cfg["Google:ClientId"]!;
         o.ClientSecret = cfg["Google:ClientSecret"]!;
         o.SaveTokens = false;
+        o.UsePkce = true;
+        // Google userinfo v2 supplies an explicit verified_email flag. Fail closed if absent.
+        o.ClaimActions.MapJsonKey("heimdall.google_verified_email", "verified_email");
+        o.ClaimActions.MapJsonKey("heimdall.google_hosted_domain", "hd");
     });
 var protector = builder.Services.AddDataProtection().SetApplicationName("Heimdall.Iam").PersistKeysToDbContext<IamDb>();
 var useDevKeys = development && settings.AllowDevelopmentKeys;
@@ -145,6 +149,8 @@ builder.Services.AddAntiforgery(o =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<EmailSender>();
+builder.Services.AddHttpClient("transactional-email", c => c.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
