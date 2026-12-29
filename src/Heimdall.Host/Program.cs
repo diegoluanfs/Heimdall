@@ -97,6 +97,8 @@ builder.Services.AddOpenIddict()
             .SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(2))
             .SetRefreshTokenReuseLeeway(TimeSpan.Zero)
             .DisableAccessTokenEncryption();
+        // Advertise and accept only RFC 7636 S256. The controller also rejects plain.
+        o.Configure(options => options.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain));
         o.RegisterScopes(Scopes.OpenId, Scopes.Profile, Scopes.OfflineAccess);
         if (useDevKeys) o.AddDevelopmentSigningCertificate().AddDevelopmentEncryptionCertificate();
         else
